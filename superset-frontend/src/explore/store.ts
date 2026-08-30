@@ -23,18 +23,21 @@ import {
   VizType,
 } from '@superset-ui/core';
 import type { QueryFormData } from '@superset-ui/core';
+import type { ControlStateMapping } from '@superset-ui/chart-controls';
 import { getAllControlsState, getFormDataFromControls } from './controlUtils';
 import { controls } from './controls';
 
-interface ExploreState {
+export interface ControlsStateInput {
   common?: {
     conf: {
       DEFAULT_VIZ_TYPE?: string;
     };
   };
-  datasource: {
+  datasource?: {
     type: string;
   };
+  controls?: ControlStateMapping;
+  form_data?: QueryFormData;
 }
 
 type FormData = QueryFormData & {
@@ -92,9 +95,9 @@ export function handleDeprecatedControls(formData: FormData): void {
 }
 
 export function getControlsState(
-  state: ExploreState,
+  state: ControlsStateInput,
   inputFormData: FormData,
-): Record<string, unknown> {
+): ControlStateMapping {
   /*
    * Gets a new controls object to put in the state. The controls object
    * is similar to the configuration control with only the controls
@@ -111,10 +114,10 @@ export function getControlsState(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const controlsState = getAllControlsState(
     vizType,
-    state.datasource.type as DatasourceType,
+    state.datasource!.type as DatasourceType,
     state as any,
     formData,
-  );
+  ) as ControlStateMapping;
 
   const controlPanelConfig = getChartControlPanelRegistry().get(vizType) || {};
   if (controlPanelConfig.onInit) {

@@ -27,6 +27,7 @@ import {
 } from '@superset-ui/core';
 // TODO: tests shouldn't depend on plugins
 import { sections } from '@superset-ui/chart-controls';
+import type { ExploreState } from 'src/explore/reducers/exploreReducer';
 import TableChartPlugin from '../../../plugins/plugin-chart-table/src';
 import { BigNumberTotalChartPlugin } from '../../../plugins/plugin-chart-echarts/src';
 import {
@@ -166,7 +167,7 @@ const tableVizStore = {
     type: 'table',
     columns: [],
   },
-};
+} as unknown as ExploreState;
 
 // eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
 describe('should collect control values and create SFD', () => {
@@ -239,7 +240,7 @@ describe('should collect control values and create SFD', () => {
       type: 'table',
       columns: [],
     },
-  };
+  } as unknown as ExploreState;
 
   beforeAll(() => {
     // dashboardId is not a control, it's just context, so exclude it from control definitions
