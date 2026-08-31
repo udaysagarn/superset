@@ -63,7 +63,7 @@ export function toggleFaveStar(isStarred: boolean) {
 }
 
 export const FETCH_FAVE_STAR = 'FETCH_FAVE_STAR';
-export function fetchFaveStar(sliceId: string) {
+export function fetchFaveStar(sliceId: number) {
   return function (dispatch: Dispatch) {
     SupersetClient.get({
       endpoint: `/api/v1/chart/favorite_status/?q=${rison.encode([sliceId])}`,
@@ -74,7 +74,7 @@ export function fetchFaveStar(sliceId: string) {
 }
 
 export const SAVE_FAVE_STAR = 'SAVE_FAVE_STAR';
-export function saveFaveStar(sliceId: string, isStarred: boolean) {
+export function saveFaveStar(sliceId: number, isStarred: boolean) {
   return function (dispatch: Dispatch) {
     const endpoint = `/api/v1/chart/${sliceId}/favorites/`;
     const apiCall = isStarred

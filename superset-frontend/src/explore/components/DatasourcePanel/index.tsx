@@ -46,8 +46,8 @@ export interface IDatasource {
   folders?: DatasourceFolder[];
   id: number;
   type: DatasourceType;
-  database: {
-    id: number;
+  database?: {
+    id?: number;
   };
   sql?: string | null;
   datasource_name?: string | null;
