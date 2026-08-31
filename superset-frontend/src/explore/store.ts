@@ -23,19 +23,23 @@ import {
   VizType,
 } from '@superset-ui/core';
 import type { QueryFormData } from '@superset-ui/core';
+import type {
+  ControlPanelState,
+  ControlStateMapping,
+} from '@superset-ui/chart-controls';
 import { getAllControlsState, getFormDataFromControls } from './controlUtils';
 import { controls } from './controls';
 
-interface ExploreState {
+type ExploreState = Partial<
+  Omit<ControlPanelState, 'common' | 'datasource'>
+> & {
   common?: {
     conf: {
       DEFAULT_VIZ_TYPE?: string;
     };
   };
-  datasource: {
-    type: string;
-  };
-}
+  datasource: ControlPanelState['datasource'] | { type: string };
+};
 
 type FormData = QueryFormData & {
   y_axis_zero?: boolean;
@@ -108,11 +112,10 @@ export function getControlsState(
     formData.viz_type || state.common?.conf.DEFAULT_VIZ_TYPE || VizType.Table;
 
   handleDeprecatedControls(formData);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const controlsState = getAllControlsState(
     vizType,
-    state.datasource.type as DatasourceType,
-    state as any,
+    state.datasource?.type as DatasourceType,
+    state as ControlPanelState,
     formData,
   );
 
@@ -141,8 +144,9 @@ export function applyDefaultFormData(
     null,
     cleanedFormData,
   );
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const controlFormData = getFormDataFromControls(controlsState as any);
+  const controlFormData = getFormDataFromControls(
+    controlsState as ControlStateMapping,
+  );
 
   const formData: Record<string, unknown> = {};
   Object.keys(controlsState)
@@ -158,17 +162,14 @@ export function applyDefaultFormData(
   return formData;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const defaultControls: Record<string, any> = { ...controls };
-Object.keys(controls).forEach(f => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  defaultControls[f].value = (controls as any)[f].default;
+const defaultControls = { ...controls } as ControlStateMapping;
+Object.keys(defaultControls).forEach(f => {
+  defaultControls[f].value = defaultControls[f].default;
 });
 
 const defaultState = {
   controls: defaultControls,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  form_data: getFormDataFromControls(defaultControls as any),
+  form_data: getFormDataFromControls(defaultControls),
 };
 
 export { defaultControls, defaultState };
