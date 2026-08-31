@@ -16,8 +16,61 @@
 # under the License.
 """Task API schemas"""
 
+from __future__ import annotations
+
+from typing import Any, Protocol, TYPE_CHECKING
+
 from marshmallow import fields, Schema
 from marshmallow.fields import Method
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from datetime import datetime
+
+    from superset_core.tasks.types import TaskProperties
+
+
+class UserLike(Protocol):
+    """The user attributes read by :class:`TaskResponseSchema`."""
+
+    first_name: str
+    last_name: str
+
+
+class TaskSubscriberLike(Protocol):
+    """The subscriber attributes read by :class:`TaskResponseSchema`."""
+
+    user_id: int
+    user: UserLike | None
+    subscribed_at: datetime | None
+
+
+class TaskLike(Protocol):
+    """
+    The task attributes read by :class:`TaskResponseSchema`.
+
+    Structurally satisfied by :class:`superset.models.tasks.Task`, which is what
+    the API serializes; a protocol keeps the schema checkable by mypy without
+    depending on the SQLAlchemy model.
+    """
+
+    @property
+    def payload_dict(self) -> dict[str, Any]: ...
+
+    @property
+    def properties_dict(self) -> TaskProperties: ...
+
+    @property
+    def duration_seconds(self) -> float | None: ...
+
+    @property
+    def subscriber_count(self) -> int: ...
+
+    @property
+    def subscribers(self) -> Sequence[TaskSubscriberLike]: ...
+
+    def created_on_delta_humanized(self) -> str: ...
+
 
 # RISON/JSON schemas for query parameters
 get_delete_ids_schema = {
@@ -118,15 +171,15 @@ class TaskResponseSchema(Schema):
         "get_subscribers", metadata={"description": subscribers_description}
     )
 
-    def get_payload_dict(self, obj: object) -> dict[str, object] | None:
+    def get_payload_dict(self, obj: TaskLike) -> dict[str, object] | None:
         """Get payload as dictionary"""
-        return obj.payload_dict  # type: ignore[attr-defined]
+        return obj.payload_dict
 
-    def get_properties(self, obj: object) -> dict[str, object]:
+    def get_properties(self, obj: TaskLike) -> dict[str, object]:
         """Get properties dict, filtering debug fields unless SHOW_STACKTRACE."""
         from flask import current_app
 
-        properties = dict(obj.properties_dict)  # type: ignore[attr-defined]
+        properties: dict[str, object] = dict(obj.properties_dict)
 
         # Remove internal debugging details unless SHOW_STACKTRACE is enabled.
         # The full traceback and the raw exception class name disclose internal
@@ -140,22 +193,22 @@ class TaskResponseSchema(Schema):
 
         return properties
 
-    def get_duration(self, obj: object) -> float | None:
+    def get_duration(self, obj: TaskLike) -> float | None:
         """Get duration in seconds"""
-        return obj.duration_seconds  # type: ignore[attr-defined]
+        return obj.duration_seconds
 
-    def get_created_on_delta_humanized(self, obj: object) -> str:
+    def get_created_on_delta_humanized(self, obj: TaskLike) -> str:
         """Get humanized time since creation"""
-        return obj.created_on_delta_humanized()  # type: ignore[attr-defined]
+        return obj.created_on_delta_humanized()
 
-    def get_subscriber_count(self, obj: object) -> int:
+    def get_subscriber_count(self, obj: TaskLike) -> int:
         """Get number of subscribers"""
-        return obj.subscriber_count  # type: ignore[attr-defined]
+        return obj.subscriber_count
 
-    def get_subscribers(self, obj: object) -> list[dict[str, object]]:
+    def get_subscribers(self, obj: TaskLike) -> list[dict[str, object]]:
         """Get list of subscribers with user info"""
-        subscribers = []
-        for sub in obj.subscribers:  # type: ignore[attr-defined]
+        subscribers: list[dict[str, object]] = []
+        for sub in obj.subscribers:
             subscribers.append(
                 {
                     "user_id": sub.user_id,
