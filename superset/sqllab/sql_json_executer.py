@@ -20,7 +20,7 @@ from __future__ import annotations
 import dataclasses
 import logging
 from abc import ABC
-from typing import Any, Callable, TYPE_CHECKING
+from typing import Any, Protocol, TYPE_CHECKING
 
 from flask_babel import gettext as __
 
@@ -37,6 +37,8 @@ from superset.utils.core import get_username
 from superset.utils.dates import now_as_float
 
 if TYPE_CHECKING:
+    from celery.result import AsyncResult
+
     from superset.daos.query import QueryDAO
     from superset.sqllab.sqllab_execution_context import SqlJsonExecutionContext
 
@@ -45,7 +47,16 @@ logger = logging.getLogger(__name__)
 
 SqlResults = dict[str, Any]
 
-GetSqlResultsTask = Callable[..., SqlResults]
+
+class GetSqlResultsTask(Protocol):
+    """
+    The surface of the ``sql_lab.get_sql_results`` Celery task used by the
+    executors: a direct synchronous call and an asynchronous ``delay`` dispatch.
+    """
+
+    def __call__(self, *args: Any, **kwargs: Any) -> SqlResults: ...
+
+    def delay(self, *args: Any, **kwargs: Any) -> AsyncResult: ...
 
 
 class SqlJsonExecutor:
@@ -104,10 +115,10 @@ class SynchronousSqlJsonExecutor(SqlJsonExecutorBase):
                 utils.error_msg_from_exception(ex)
             ) from ex
 
-        if data.get("status") == QueryStatus.FAILED:  # type: ignore
+        if data.get("status") == QueryStatus.FAILED:
             # new error payload with rich context
-            if data["errors"]:  # type: ignore
-                errors = [SupersetError(**params) for params in data["errors"]]  # type: ignore
+            if data["errors"]:
+                errors = [SupersetError(**params) for params in data["errors"]]
                 status = (
                     500
                     if any(error.level == ErrorLevel.ERROR for error in errors)
@@ -115,7 +126,7 @@ class SynchronousSqlJsonExecutor(SqlJsonExecutorBase):
                 )
                 raise SupersetErrorsException(errors, status=status)
             # old string-only error message
-            raise SupersetGenericDBErrorException(data["error"])  # type: ignore
+            raise SupersetGenericDBErrorException(data["error"])
 
         return SqlJsonExecutionStatus.HAS_RESULTS
 
@@ -124,7 +135,7 @@ class SynchronousSqlJsonExecutor(SqlJsonExecutorBase):
         execution_context: SqlJsonExecutionContext,
         rendered_query: str,
         log_params: dict[str, Any] | None,
-    ) -> SqlResults | None:
+    ) -> SqlResults:
         with utils.timeout(
             seconds=self._timeout_duration_in_seconds,
             error_message=self._get_timeout_error_msg(),
@@ -136,7 +147,7 @@ class SynchronousSqlJsonExecutor(SqlJsonExecutorBase):
         execution_context: SqlJsonExecutionContext,
         rendered_query: str,
         log_params: dict[str, Any] | None,
-    ) -> SqlResults | None:
+    ) -> SqlResults:
         return self._get_sql_results_task(
             execution_context.query.id,
             rendered_query,
@@ -170,7 +181,7 @@ class ASynchronousSqlJsonExecutor(SqlJsonExecutorBase):
         query_id = execution_context.query.id
         logger.info("Query %i: Running query on a Celery worker", query_id)
         try:
-            task = self._get_sql_results_task.delay(  # type: ignore
+            task = self._get_sql_results_task.delay(
                 query_id,
                 rendered_query,
                 return_results=False,
