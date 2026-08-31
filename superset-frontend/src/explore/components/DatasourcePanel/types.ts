@@ -38,7 +38,7 @@ export function isSavedMetric(item: any): item is Metric {
 }
 
 export type DatasourcePanelColumn = {
-  uuid: string;
+  uuid?: string;
   id?: number;
   is_dttm?: boolean | null;
   description?: string | null;

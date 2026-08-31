@@ -394,12 +394,30 @@ interface StateProps {
   isSaveModalVisible: boolean;
 }
 
-// Combined actions from all action modules used in Explore
-// Note: These modules export both action creators AND action type constants,
-// Using a callable signature to allow TypeScript to understand these are functions
+// Combined actions from all action modules used in Explore. The modules export
+// action creators alongside action type constants, so only the callable exports
+// belong in the bag handed to the panels.
+type ExploreActionModules = typeof exploreActions &
+  typeof datasourcesActions &
+  typeof saveModalActions &
+  typeof chartActions &
+  typeof logActions;
+
+type ActionCreatorsOf<T> = {
+  [
+    K in keyof T as T[K] extends (...args: never[]) => unknown ? K : never
+  ]: T[K];
+};
+
+/**
+ * The action creators bound by `mapDispatchToProps`. `bindActionCreators`
+ * preserves each creator's signature, so the panels receive the same types the
+ * action modules declare.
+ */
+export type ExploreActionBag = ActionCreatorsOf<ExploreActionModules>;
+
 interface DispatchProps {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  actions: Record<string, (...args: any[]) => any>;
+  actions: ExploreActionBag;
 }
 
 type ExploreViewContainerProps = StateProps & DispatchProps & OwnProps;
@@ -984,6 +1002,19 @@ function ExploreViewContainer(props: ExploreViewContainerProps) {
     return dataTabErrorMessage;
   }, [props.controls]);
 
+  const chartHeaderActions = useMemo(
+    () => ({
+      updateChartTitle: props.actions.updateChartTitle,
+      fetchFaveStar: props.actions.fetchFaveStar,
+      saveFaveStar: props.actions.saveFaveStar,
+      redirectSQLLab: (
+        formData: QueryFormData,
+        history?: ReturnType<typeof useHistory> | false,
+      ) => props.actions.redirectSQLLab(formData, history || undefined),
+    }),
+    [props.actions],
+  );
+
   function renderChartContainer() {
     return (
       <ExploreChartPanel
@@ -991,11 +1022,8 @@ function ExploreViewContainer(props: ExploreViewContainerProps) {
           setForceQuery: props.actions.setForceQuery,
           postChartFormData: props.actions.postChartFormData,
           updateQueryFormData: props.actions.updateQueryFormData,
-          setControlValue: (
-            controlName: string,
-            value: any,
-            _chartId: number,
-          ) => props.actions.setControlValue(controlName, value),
+          setControlValue: (controlName, value) =>
+            props.actions.setControlValue(controlName, value),
         }}
         can_overwrite={props.can_overwrite}
         can_download={props.can_download}
@@ -1030,8 +1058,7 @@ function ExploreViewContainer(props: ExploreViewContainerProps) {
   return (
     <ExploreContainer>
       <ConnectedExploreChartHeader
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Combined actions type is compatible at runtime
-        actions={props.actions as any}
+        actions={chartHeaderActions}
         canOverwrite={props.can_overwrite}
         canDownload={props.can_download}
         dashboardId={props.dashboardId}
@@ -1122,15 +1149,13 @@ function ExploreViewContainer(props: ExploreViewContainerProps) {
             `}
             {...(isChartVersionPreviewActive ? { inert: '' } : {})}
           >
-            {/* eslint-disable @typescript-eslint/no-explicit-any -- DataSourcePanel uses narrower types that are compatible at runtime */}
             <DataSourcePanel
               formData={props.form_data}
-              datasource={props.datasource as any}
-              controls={props.controls as any}
-              actions={props.actions as any}
+              datasource={props.datasource}
+              controls={{ datasource: props.controls.datasource }}
+              actions={props.actions}
               width={width}
             />
-            {/* eslint-enable @typescript-eslint/no-explicit-any */}
           </div>
         </Resizable>
         {isCollapsed ? (
@@ -1195,8 +1220,7 @@ function ExploreViewContainer(props: ExploreViewContainerProps) {
           >
             <ConnectedControlPanelsContainer
               exploreState={props.exploreState}
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Combined actions type is compatible at runtime
-              actions={props.actions as any}
+              actions={props.actions}
               form_data={props.form_data}
               controls={props.controls}
               chart={props.chart}
@@ -1413,8 +1437,10 @@ function mapDispatchToProps(dispatch: Dispatch): DispatchProps {
     ...logActions,
   };
   return {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Action modules export mixed types (creators + constants)
-    actions: bindActionCreators(actions as any, dispatch),
+    actions: bindActionCreators<ExploreActionBag, ExploreActionBag>(
+      actions,
+      dispatch,
+    ),
   };
 }
 

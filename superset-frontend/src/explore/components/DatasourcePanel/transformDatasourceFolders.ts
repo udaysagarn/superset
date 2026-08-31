@@ -39,7 +39,7 @@ const transformToFolderStructure = (
   allColumns: DatasourcePanelColumn[],
 ): Folder[] => {
   const metricsMap = new Map<string, MetricItem>();
-  const columnsMap = new Map<string, ColumnItem>();
+  const columnsMap = new Map<string | undefined, ColumnItem>();
 
   metricsToDisplay.forEach(metric => {
     metricsMap.set(metric.uuid, metric);
