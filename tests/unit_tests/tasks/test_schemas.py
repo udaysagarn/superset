@@ -15,22 +15,27 @@
 # specific language governing permissions and limitations
 # under the License.
 from types import SimpleNamespace
+from typing import cast
 
 from flask import current_app
 from pytest_mock import MockerFixture
 
-from superset.tasks.schemas import TaskResponseSchema
+from superset.models.tasks import Task
+from superset.tasks.schemas import TaskLike, TaskResponseSchema
 
 
-def _task_with_error_properties() -> SimpleNamespace:
-    return SimpleNamespace(
-        properties_dict={
-            "is_abortable": True,
-            "progress_percent": 1.0,
-            "error_message": "boom",
-            "exception_type": "KeyError",
-            "stack_trace": 'Traceback (most recent call last):\n  File "/app/x.py"',
-        }
+def _task_with_error_properties() -> TaskLike:
+    return cast(
+        TaskLike,
+        SimpleNamespace(
+            properties_dict={
+                "is_abortable": True,
+                "progress_percent": 1.0,
+                "error_message": "boom",
+                "exception_type": "KeyError",
+                "stack_trace": 'Traceback (most recent call last):\n  File "/app/x.py"',
+            }
+        ),
     )
 
 
@@ -67,3 +72,15 @@ def test_get_properties_exposes_debug_fields_when_show_stacktrace(
 
     assert properties["exception_type"] == "KeyError"
     assert str(properties["stack_trace"]).startswith("Traceback")
+
+
+def test_task_model_provides_every_task_like_member() -> None:
+    """
+    The Task model served by the API satisfies the TaskLike protocol the schema
+    declares, so the annotation stays honest if the model is renamed.
+    """
+    members = [name for name in vars(TaskLike) if not name.startswith("_")]
+
+    assert members
+    for name in members:
+        assert hasattr(Task, name), name
