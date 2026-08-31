@@ -53,6 +53,19 @@ test('renders a MetricOption given a saved metric', () => {
   expect(screen.getByText('a_saved_metric')).toBeInTheDocument();
 });
 
+test('renders a MetricOption given a saved metric name and the matching saved metric', () => {
+  setup({
+    option: 'a_saved_metric',
+    savedMetrics: [{ metric_name: 'a_saved_metric', expression: 'COUNT(*)' }],
+  });
+  expect(screen.getByText('a_saved_metric')).toBeInTheDocument();
+});
+
+test('renders nothing given a saved metric name with no matching saved metric', () => {
+  const { container } = setup({ option: 'an_unknown_metric' });
+  expect(container).toBeEmptyDOMElement();
+});
+
 test('renders an AdhocMetricOption given an adhoc metric', () => {
   setup({});
   expect(screen.getByText('SUM(value)')).toBeInTheDocument();

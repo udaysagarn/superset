@@ -16,10 +16,12 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+import { Maybe } from '@superset-ui/core';
+
 export type savedMetricType = {
   metric_name: string;
   verbose_name?: string;
-  expression: string;
+  expression?: Maybe<string>;
   error_text?: string;
   id?: number | string;
 };

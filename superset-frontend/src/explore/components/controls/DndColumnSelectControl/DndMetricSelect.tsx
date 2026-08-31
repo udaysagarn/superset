@@ -17,7 +17,7 @@
  * under the License.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { nanoid } from 'nanoid';
 import { t, tn } from '@apache-superset/core/translation';
 import {
@@ -42,21 +42,24 @@ import {
 import { DndItemType } from 'src/explore/components/DndItemType';
 import DndSelectLabel from 'src/explore/components/controls/DndColumnSelectControl/DndSelectLabel';
 import { savedMetricType } from 'src/explore/components/controls/MetricControl/types';
+import { Datasource } from 'src/explore/types';
+import { ISaveableDatasource } from 'src/SqlLab/components/SaveDatasetModal';
 import { AGGREGATES } from 'src/explore/constants';
 import { datasetLabelLower } from 'src/features/semanticLayers/label';
 
 const EMPTY_OBJECT = {};
 const DND_ACCEPTED_TYPES = [DndItemType.Column, DndItemType.Metric];
 
-const isDictionaryForAdhocMetric = (value: QueryFormMetric) =>
+const isDictionaryForAdhocMetric = (value: ValueType) =>
   value &&
   !(value instanceof AdhocMetric) &&
   typeof value !== 'string' &&
+  'expressionType' in value &&
   value.expressionType;
 
 export const coerceMetrics = (
-  addedMetrics: QueryFormMetric | QueryFormMetric[] | undefined | null,
-  savedMetrics: Metric[],
+  addedMetrics: ValueType | ValueType[] | undefined | null,
+  savedMetrics: savedMetricType[],
   columns: ColumnMeta[],
 ) => {
   if (!addedMetrics) {
@@ -119,8 +122,8 @@ export const coerceMetrics = (
 
 const getOptionsForSavedMetrics = (
   savedMetrics: savedMetricType[],
-  currentMetricValues: (string | AdhocMetric)[],
-  currentMetric?: string,
+  currentMetricValues: ValueType | ValueType[] | undefined | null,
+  currentMetric?: ValueType,
 ) =>
   savedMetrics?.filter(savedMetric =>
     Array.isArray(currentMetricValues)
@@ -131,14 +134,25 @@ const getOptionsForSavedMetrics = (
 
 type ValueType = Metric | AdhocMetric | QueryFormMetric;
 
-const DndMetricSelect = (props: any) => {
+export type DndMetricSelectProps = {
+  name: string;
+  label?: ReactNode;
+  value?: ValueType | ValueType[] | null;
+  columns: ColumnMeta[];
+  savedMetrics: savedMetricType[];
+  datasource?: Datasource & ISaveableDatasource;
+  multi?: boolean;
+  onChange: (value: ValueType | ValueType[] | null | undefined) => void;
+};
+
+const DndMetricSelect = (props: DndMetricSelectProps) => {
   const { onChange, multi, datasource, savedMetrics } = props;
 
   const extra = useMemo<{ disallow_adhoc_metrics?: boolean }>(() => {
     let extra = {};
     if (datasource?.extra) {
       try {
-        extra = JSON.parse(datasource.extra);
+        extra = JSON.parse(datasource.extra as string);
       } catch {} // eslint-disable-line no-empty
     }
     return extra;
@@ -165,12 +179,7 @@ const DndMetricSelect = (props: any) => {
   }, [disallowAdhocMetrics, datasource]);
 
   const savedMetricSet = useMemo(
-    () =>
-      new Set(
-        (savedMetrics as savedMetricType[]).map(
-          ({ metric_name }) => metric_name,
-        ),
-      ),
+    () => new Set(savedMetrics.map(({ metric_name }) => metric_name)),
     [savedMetrics],
   );
 
@@ -308,7 +317,7 @@ const DndMetricSelect = (props: any) => {
       getOptionsForSavedMetrics(
         props.savedMetrics,
         props.value,
-        props.value?.[index],
+        Array.isArray(props.value) ? props.value[index] : undefined,
       ),
     [props.savedMetrics, props.value],
   );
@@ -322,8 +331,7 @@ const DndMetricSelect = (props: any) => {
       <MetricDefinitionValue
         key={index}
         index={index}
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        option={option as any}
+        option={option}
         onMetricEdit={onMetricEdit}
         onRemoveMetric={onRemoveMetric}
         columns={props.columns}
@@ -443,7 +451,7 @@ const DndMetricSelect = (props: any) => {
         columns={props.columns}
         savedMetricsOptions={newSavedMetricOptions}
         savedMetric={EMPTY_OBJECT as savedMetricType}
-        datasource={datasourceForPopover}
+        datasource={datasourceForPopover!}
         isControlledComponent
         visible={newMetricPopoverVisible}
         togglePopover={togglePopover}

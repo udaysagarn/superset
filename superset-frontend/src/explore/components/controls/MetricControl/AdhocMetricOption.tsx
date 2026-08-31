@@ -18,6 +18,7 @@
  */
 import { memo, useCallback } from 'react';
 import { Metric } from '@superset-ui/core';
+import { ColumnMeta } from '@superset-ui/chart-controls';
 import { OptionControlLabel } from 'src/explore/components/controls/OptionControls';
 import { DndItemType } from 'src/explore/components/DndItemType';
 import { Datasource } from 'src/explore/types';
@@ -30,9 +31,9 @@ interface AdhocMetricOptionProps {
   adhocMetric: AdhocMetric;
   onMetricEdit: (newMetric: Metric, oldMetric: Metric) => void;
   onRemoveMetric?: (index: number) => void;
-  columns?: { column_name: string; type: string }[];
+  columns?: ColumnMeta[];
   savedMetricsOptions?: SavedMetricTypeDef[];
-  savedMetric?: SavedMetricTypeDef | Record<string, never>;
+  savedMetric?: SavedMetricTypeDef;
   datasource?: Datasource & ISaveableDatasource;
   onMoveLabel?: (dragIndex: number, hoverIndex: number) => void;
   onDropLabel?: () => void;
@@ -48,7 +49,7 @@ function AdhocMetricOption({
   onRemoveMetric,
   columns = [],
   savedMetricsOptions = [],
-  savedMetric = {} as SavedMetricTypeDef,
+  savedMetric,
   datasource,
   onMoveLabel,
   onDropLabel,
@@ -65,7 +66,7 @@ function AdhocMetricOption({
     [onRemoveMetric, index],
   );
 
-  const withCaret = !(savedMetric as SavedMetricTypeDef).error_text;
+  const withCaret = !savedMetric?.error_text;
 
   return (
     <AdhocMetricPopoverTrigger
@@ -73,12 +74,11 @@ function AdhocMetricOption({
       onMetricEdit={onMetricEdit}
       columns={columns}
       savedMetricsOptions={savedMetricsOptions}
-      savedMetric={savedMetric}
+      savedMetric={savedMetric ?? {}}
       datasource={datasource!}
     >
       <OptionControlLabel
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        savedMetric={savedMetric as any}
+        savedMetric={savedMetric}
         adhocMetric={adhocMetric}
         label={adhocMetric.label}
         onRemove={() => handleRemoveMetric()}

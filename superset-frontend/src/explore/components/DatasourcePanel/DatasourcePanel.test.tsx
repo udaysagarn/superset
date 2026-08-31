@@ -146,6 +146,7 @@ const propsWithFolders = {
 };
 
 const metricProps = {
+  name: 'metrics',
   savedMetrics: [],
   columns: [],
   onChange: jest.fn(),

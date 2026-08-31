@@ -27,6 +27,7 @@ import {
 } from 'react';
 import { t } from '@apache-superset/core/translation';
 import { Metric } from '@superset-ui/core';
+import { ColumnMeta } from '@superset-ui/chart-controls';
 import AdhocMetricEditPopoverTitle from 'src/explore/components/controls/MetricControl/AdhocMetricEditPopoverTitle';
 import { ExplorePopoverContent } from 'src/explore/components/ExploreContentPopover';
 import {
@@ -44,7 +45,7 @@ import ControlPopover from '../ControlPopover/ControlPopover';
 export type AdhocMetricPopoverTriggerProps = {
   adhocMetric: AdhocMetric;
   onMetricEdit(newMetric: Metric, oldMetric: Metric): void;
-  columns: { column_name: string; type: string }[];
+  columns: ColumnMeta[];
   savedMetricsOptions: savedMetricType[];
   savedMetric: savedMetricType | Record<string, never>;
   datasource: Datasource & ISaveableDatasource;
