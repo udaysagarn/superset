@@ -113,7 +113,12 @@ test('renders metrics and columns through the real (unmocked) AutoSizer + react-
         actions={{ setControlValue: jest.fn() }}
         width={300}
       />
-      <DndMetricSelect savedMetrics={[]} columns={[]} onChange={jest.fn()} />
+      <DndMetricSelect
+        name="metrics"
+        savedMetrics={[]}
+        columns={[]}
+        onChange={jest.fn()}
+      />
     </ExploreContainer>,
     { useDnd: true, useRedux: true },
   );

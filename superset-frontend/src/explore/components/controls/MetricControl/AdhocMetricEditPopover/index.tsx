@@ -19,7 +19,12 @@
 /* eslint-disable camelcase */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { isDefined, ensureIsArray, DatasourceType } from '@superset-ui/core';
+import {
+  isDefined,
+  ensureIsArray,
+  DatasourceType,
+  Maybe,
+} from '@superset-ui/core';
 import { t } from '@apache-superset/core/translation';
 import type { editors } from '@apache-superset/core';
 import { css, styled } from '@apache-superset/core/theme';
@@ -55,14 +60,14 @@ import type { RefObject } from 'react';
 
 interface ColumnType {
   column_name: string;
-  verbose_name?: string;
+  verbose_name?: Maybe<string>;
   [key: string]: unknown;
 }
 
 interface SavedMetricType {
   metric_name: string;
   verbose_name?: string;
-  expression?: string;
+  expression?: Maybe<string>;
   [key: string]: unknown;
 }
 

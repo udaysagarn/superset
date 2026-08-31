@@ -24,7 +24,7 @@ import {
   waitFor,
   within,
 } from 'spec/helpers/testing-library';
-import { Metric } from '@superset-ui/core';
+import { AdhocMetricSimple } from '@superset-ui/core';
 import { useDroppable } from '@dnd-kit/core';
 import { useSortable } from '@dnd-kit/sortable';
 import {
@@ -88,18 +88,19 @@ const defaultProps = {
     },
   ],
   onChange: () => {},
+  name: 'metrics',
 };
 
-const adhocMetricA = {
-  expressionType: EXPRESSION_TYPES.SIMPLE,
+const adhocMetricA: AdhocMetricSimple = {
+  expressionType: 'SIMPLE',
   column: defaultProps.columns[0],
-  aggregate: AGGREGATES.SUM,
+  aggregate: 'SUM',
   optionName: 'abc',
 };
-const adhocMetricB = {
-  expressionType: EXPRESSION_TYPES.SIMPLE,
+const adhocMetricB: AdhocMetricSimple = {
+  expressionType: 'SIMPLE',
   column: defaultProps.columns[1],
-  aggregate: AGGREGATES.SUM,
+  aggregate: 'SUM',
   optionName: 'def',
 };
 
@@ -123,7 +124,7 @@ test('coerceMetrics regenerates duplicate optionNames so each metric stays uniqu
         optionName: dup,
       },
     ] as any,
-    defaultProps.savedMetrics as unknown as Metric[],
+    defaultProps.savedMetrics,
     defaultProps.columns,
   ) as AdhocMetric[];
 
@@ -155,7 +156,7 @@ test('coerceMetrics regenerates duplicate optionNames for SQL adhoc metrics too'
         optionName: dup,
       },
     ] as any,
-    defaultProps.savedMetrics as unknown as Metric[],
+    defaultProps.savedMetrics,
     defaultProps.columns,
   ) as AdhocMetric[];
 

@@ -16,21 +16,28 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { Metric } from '@superset-ui/core';
+import { Metric, QueryFormMetric } from '@superset-ui/core';
+import { ColumnMeta } from '@superset-ui/chart-controls';
 import { Datasource } from 'src/explore/types';
 import { ISaveableDatasource } from 'src/SqlLab/components/SaveDatasetModal';
 import AdhocMetricOption from './AdhocMetricOption';
 import AdhocMetric from './AdhocMetric';
 import { savedMetricType as SavedMetricTypeDef } from './types';
 
+export type MetricValueType =
+  | AdhocMetric
+  | SavedMetricTypeDef
+  | Metric
+  | QueryFormMetric;
+
 interface MetricDefinitionValueProps {
-  option: AdhocMetric | SavedMetricTypeDef | string;
+  option: MetricValueType;
   index: number;
-  onMetricEdit?: (newMetric: Metric, oldMetric: Metric) => void;
+  onMetricEdit: (newMetric: Metric, oldMetric: Metric) => void;
   onRemoveMetric?: (index: number) => void;
   onMoveLabel?: (dragIndex: number, hoverIndex: number) => void;
   onDropLabel?: () => void;
-  columns?: { column_name: string; type: string }[];
+  columns?: ColumnMeta[];
   savedMetrics?: SavedMetricTypeDef[];
   savedMetricsOptions?: SavedMetricTypeDef[];
   multi?: boolean;
@@ -57,10 +64,10 @@ export default function MetricDefinitionValue({
   const getSavedMetricByName = (metricName: string) =>
     savedMetrics?.find(metric => metric.metric_name === metricName);
 
-  let savedMetric;
+  let savedMetric: SavedMetricTypeDef | undefined;
   if (typeof option === 'string') {
     savedMetric = getSavedMetricByName(option);
-  } else if ((option as SavedMetricTypeDef).metric_name) {
+  } else if ('metric_name' in option && option.metric_name) {
     savedMetric = option;
   }
 
@@ -78,14 +85,13 @@ export default function MetricDefinitionValue({
       onMoveLabel,
       onDropLabel,
       index,
-      savedMetric: savedMetric ?? {},
+      savedMetric,
       type,
       multi,
       datasourceWarningMessage,
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return <AdhocMetricOption {...(metricOptionProps as any)} />;
+    return <AdhocMetricOption {...metricOptionProps} />;
   }
   return null;
 }
