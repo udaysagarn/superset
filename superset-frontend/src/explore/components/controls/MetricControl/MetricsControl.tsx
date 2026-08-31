@@ -17,7 +17,12 @@
  * under the License.
  */
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { ensureIsArray, usePrevious } from '@superset-ui/core';
+import {
+  ensureIsArray,
+  Metric,
+  QueryFormMetric,
+  usePrevious,
+} from '@superset-ui/core';
 import { t } from '@apache-superset/core/translation';
 import { isEqual } from 'lodash-es';
 import ControlHeader from 'src/explore/components/ControlHeader';
@@ -28,18 +33,51 @@ import {
   HeaderContainer,
   LabelsContainer,
 } from 'src/explore/components/controls/OptionControls';
+import { Datasource } from 'src/explore/types';
+import { ISaveableDatasource } from 'src/SqlLab/components/SaveDatasetModal';
 import MetricDefinitionValue from './MetricDefinitionValue';
-import AdhocMetric, { dedupeAdhocMetricOptionName } from './AdhocMetric';
-import AdhocMetricPopoverTrigger from './AdhocMetricPopoverTrigger';
+import AdhocMetric, {
+  AdhocMetricInput,
+  dedupeAdhocMetricOptionName,
+} from './AdhocMetric';
+import AdhocMetricPopoverTrigger, {
+  AdhocMetricPopoverTriggerProps,
+} from './AdhocMetricPopoverTrigger';
+import { savedMetricType } from './types';
+import { ColumnType } from './columnType';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type MetricValue =
+  | QueryFormMetric
+  | AdhocMetric
+  | AdhocMetricInput
+  | Metric
+  | savedMetricType;
+
+// The popover and the value labels require a column type, while datasource
+// columns leave it optional.
+type PopoverColumns = AdhocMetricPopoverTriggerProps['columns'];
+
+// Control panels supply datasources whose column and metric lists are only
+// partially populated, while the popover requires the full datasource shape.
+type ControlDatasource = Partial<
+  Omit<Datasource & ISaveableDatasource, 'columns' | 'metrics'>
+> & {
+  columns?: ColumnType[];
+  metrics?: savedMetricType[];
+};
+
+const getOptionName = (metric: MetricValue) =>
+  typeof metric === 'object' && metric !== null && 'optionName' in metric
+    ? metric.optionName
+    : undefined;
+
 function getOptionsForSavedMetrics(
-  savedMetrics: any,
-  currentMetricValues: any,
-  currentMetric: any,
+  savedMetrics: savedMetricType[],
+  currentMetricValues: MetricValue | MetricValue[] | null | undefined,
+  currentMetric: MetricValue | null | undefined,
 ) {
   return (
-    savedMetrics?.filter((savedMetric: { metric_name: string }) =>
+    savedMetrics?.filter(savedMetric =>
       Array.isArray(currentMetricValues)
         ? !currentMetricValues.includes(savedMetric.metric_name) ||
           savedMetric.metric_name === currentMetric
@@ -48,15 +86,23 @@ function getOptionsForSavedMetrics(
   );
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function isDictionaryForAdhocMetric(value: any) {
-  return value && !(value instanceof AdhocMetric) && value.expressionType;
+function isDictionaryForAdhocMetric(
+  value: MetricValue | null | undefined,
+): value is AdhocMetricInput {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !(value instanceof AdhocMetric) &&
+    'expressionType' in value &&
+    !!value.expressionType
+  );
 }
 
 // adhoc metrics are stored as dictionaries in URL params. We convert them back into the
 // AdhocMetric class for typechecking, consistency and instance method access.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function coerceAdhocMetrics(value: any) {
+function coerceAdhocMetrics(
+  value: MetricValue | MetricValue[] | null | undefined,
+): MetricValue[] {
   if (!value) {
     return [];
   }
@@ -69,8 +115,7 @@ function coerceAdhocMetrics(value: any) {
   // Metrics are identified by optionName when editing; regenerate any that
   // collide so each keeps a unique identity (see dedupeAdhocMetricOptionName).
   const seenOptionNames = new Set<string>();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return value.map((val: any) => {
+  return value.map(val => {
     if (isDictionaryForAdhocMetric(val)) {
       return dedupeAdhocMetricOptionName(new AdhocMetric(val), seenOptionNames);
     }
@@ -80,38 +125,37 @@ function coerceAdhocMetrics(value: any) {
 
 const emptySavedMetric = { metric_name: '', expression: '' };
 
-// TODO: use typeguards to distinguish saved metrics from adhoc metrics
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const getMetricsMatchingCurrentDataset = (
-  value: any,
-  columns: any,
-  savedMetrics: any,
+  value: MetricValue | MetricValue[] | null | undefined,
+  columns: ColumnType[],
+  savedMetrics: savedMetricType[],
 ) =>
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ensureIsArray(value).filter((metric: any) => {
-    if (typeof metric === 'string' || metric.metric_name) {
+  ensureIsArray(value).filter(metric => {
+    if (typeof metric === 'string') {
       return savedMetrics?.some(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (savedMetric: any) =>
-          savedMetric.metric_name === metric ||
-          savedMetric.metric_name === metric.metric_name,
+        savedMetric => savedMetric.metric_name === metric,
       );
     }
+    if ('metric_name' in metric && metric.metric_name) {
+      return savedMetrics?.some(
+        savedMetric => savedMetric.metric_name === metric.metric_name,
+      );
+    }
+    const metricColumn = 'column' in metric ? metric.column : undefined;
     return columns?.some(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (column: any) =>
-        !metric.column || metric.column.column_name === column.column_name,
+      column =>
+        !metricColumn || metricColumn.column_name === column.column_name,
     );
   });
 
 export interface MetricsControlProps {
   name: string;
-  onChange: (value: unknown) => void;
+  onChange: (value: MetricValue | MetricValue[] | null) => void;
   multi?: boolean;
-  value?: unknown;
-  columns?: unknown[];
-  savedMetrics?: unknown[];
-  datasource?: unknown;
+  value?: MetricValue | MetricValue[] | null;
+  columns?: ColumnType[];
+  savedMetrics?: savedMetricType[];
+  datasource?: ControlDatasource;
   clearable?: boolean;
   isLoading?: boolean;
   [key: string]: unknown;
@@ -131,8 +175,7 @@ const MetricsControl = ({
   const prevSavedMetrics = usePrevious(savedMetrics);
 
   const handleChange = useCallback(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (opts: any) => {
+    (opts: MetricValue | MetricValue[] | null) => {
       // if clear out options
       if (opts === null) {
         onChange(null);
@@ -141,22 +184,25 @@ const MetricsControl = ({
 
       const transformedOpts = ensureIsArray(opts);
       const optionValues = transformedOpts
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .map((option: any) => {
+        .map(option => {
           // pre-defined metric
-          if (option.metric_name) {
+          if (
+            typeof option === 'object' &&
+            'metric_name' in option &&
+            option.metric_name
+          ) {
             return option.metric_name;
           }
           return option;
         })
-        .filter((option: unknown) => option);
+        .filter(option => option);
       onChange(multi ? optionValues : optionValues[0]);
     },
     [multi, onChange],
   );
 
   const onNewMetric = useCallback(
-    (newMetric: unknown) => {
+    (newMetric: Metric) => {
       const newValue = [...value, newMetric];
       setValue(newValue);
       handleChange(newValue);
@@ -165,16 +211,14 @@ const MetricsControl = ({
   );
 
   const onMetricEdit = useCallback(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (changedMetric: any, oldMetric: any) => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const newValue = value.map((val: any) => {
+    (changedMetric: Metric, oldMetric: Metric) => {
+      const newValue = value.map(val => {
         if (
           // compare saved metrics
           val === oldMetric.metric_name ||
           // compare adhoc metrics
-          typeof val.optionName !== 'undefined'
-            ? val.optionName === oldMetric.optionName
+          typeof getOptionName(val) !== 'undefined'
+            ? getOptionName(val) === getOptionName(oldMetric)
             : false
         ) {
           return changedMetric;
@@ -232,12 +276,10 @@ const MetricsControl = ({
         <AdhocMetricPopoverTrigger
           adhocMetric={newAdhocMetric}
           onMetricEdit={onNewMetric}
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          columns={columns as any}
+          columns={columns as PopoverColumns}
           savedMetricsOptions={savedMetricOptions}
           savedMetric={emptySavedMetric}
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          datasource={datasource as any}
+          datasource={datasource as Datasource & ISaveableDatasource}
           isNew
         >
           {trigger}
@@ -283,20 +325,16 @@ const MetricsControl = ({
   );
 
   const valueRenderer = useCallback(
-    (option: unknown, index: number) => (
+    (option: MetricValue, index: number) => (
       <MetricDefinitionValue
         key={index}
         index={index}
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        option={option as any}
+        option={option as AdhocMetric | savedMetricType | string}
         onMetricEdit={onMetricEdit}
         onRemoveMetric={onRemoveMetric}
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        columns={columns as any}
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        datasource={datasource as any}
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        savedMetrics={savedMetrics as any}
+        columns={columns as PopoverColumns}
+        datasource={datasource as Datasource & ISaveableDatasource}
+        savedMetrics={savedMetrics}
         savedMetricsOptions={getOptionsForSavedMetrics(
           savedMetrics,
           value,
