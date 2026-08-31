@@ -149,7 +149,8 @@ export interface SchemaOption {
 }
 
 export interface QueryCostEstimate {
-  completed: string;
-  cost: Record<string, any>[];
-  error: string;
+  completed: boolean;
+  /** Free-form payload returned by the cost estimate endpoint. */
+  cost: unknown;
+  error?: string | null;
 }
