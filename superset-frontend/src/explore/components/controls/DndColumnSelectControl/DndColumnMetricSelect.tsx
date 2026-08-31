@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { useCallback, useMemo, useState } from 'react';
+import { ComponentProps, useCallback, useMemo, useState } from 'react';
 import { t, tn } from '@apache-superset/core/translation';
 import {
   AdhocColumn,
@@ -100,8 +100,10 @@ export type DndColumnMetricSelectProps = DndControlProps<ColumnMetricValue> & {
   selectedMetrics?: QueryFormMetric[];
   isTemporal?: boolean;
   disabledTabs?: Set<string>;
-  formData?: any;
+  formData?: QueryFormData;
 };
+
+type MetricDefinitionValueProps = ComponentProps<typeof MetricDefinitionValue>;
 
 const isDictionaryForAdhocMetric = (
   value: unknown,
@@ -345,8 +347,7 @@ function DndColumnMetricSelect(props: DndColumnMetricSelectProps) {
           <MetricDefinitionValue
             key={`metric-${idx}`}
             index={idx}
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            option={item as any}
+            option={item as MetricDefinitionValueProps['option']}
             onMetricEdit={(changedMetric: Metric | AdhocMetric) => {
               const newValues = [...coercedValue];
               if (changedMetric instanceof AdhocMetric) {
@@ -357,14 +358,14 @@ function DndColumnMetricSelect(props: DndColumnMetricSelectProps) {
               onChange(multi ? newValues : newValues[0]);
             }}
             onRemoveMetric={onClickClose}
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            columns={columns as any}
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            savedMetrics={savedMetrics as any}
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            savedMetricsOptions={savedMetrics as any}
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            datasource={datasource as any}
+            columns={columns as MetricDefinitionValueProps['columns']}
+            savedMetrics={
+              savedMetrics as MetricDefinitionValueProps['savedMetrics']
+            }
+            savedMetricsOptions={
+              savedMetrics as MetricDefinitionValueProps['savedMetricsOptions']
+            }
+            datasource={datasource as MetricDefinitionValueProps['datasource']}
             onMoveLabel={onShiftOptions}
             onDropLabel={() => {}}
             type={`${DndItemType.AdhocMetricOption}_${name}_${label}`}
