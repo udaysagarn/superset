@@ -23,7 +23,7 @@ import { shallowEqual } from 'react-redux';
 import { now } from '@superset-ui/core/utils/dates';
 import type { SqlLabRootState, QueryEditor, Table } from '../types';
 import * as actions from '../actions/sqlLab';
-import type { SqlLabAction } from '../actions/sqlLab';
+import type { Database, Query, SqlLabAction } from '../actions/sqlLab';
 import {
   addToObject,
   alterInObject,
@@ -35,6 +35,16 @@ import {
 } from '../../reduxUtils';
 
 type SqlLabState = SqlLabRootState['sqlLab'];
+type StoredQuery = SqlLabState['queries'][string];
+
+/** A database payload as returned by the API, whose `extra` column is free-form. */
+type DatabaseWithExtra = Database & { extra?: string | null };
+
+/** A partial query as delivered by the query polling endpoint. */
+type AlteredQuery = Partial<StoredQuery> & {
+  changed_on: string;
+  state: QueryState;
+};
 
 /**
  * A database's `extra` column is free-form and frequently empty: it is nullable
@@ -90,8 +100,7 @@ export default function sqlLabReducer(
   state: SqlLabState = {} as SqlLabState,
   action: SqlLabAction,
 ): SqlLabState {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const actionHandlers: Record<string, () => any> = {
+  const actionHandlers: Record<string, () => Partial<SqlLabState>> = {
     [actions.ADD_QUERY_EDITOR]() {
       const mergeUnsavedState = alterInArr(
         state,
@@ -116,8 +125,7 @@ export default function sqlLabReducer(
       return alterInArr(
         state,
         'queryEditors',
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        existing as any,
+        existing!,
         {
           remoteId: result!.remoteId,
           name: (query as { name: string }).name,
@@ -155,8 +163,9 @@ export default function sqlLabReducer(
         autorun: true,
         sql: action.query!.sql,
         queryLimit: action.query!.queryLimit,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        maxRow: (action.query as any)?.maxRow,
+        maxRow: (
+          action.query as (Partial<Query> & { maxRow?: number }) | undefined
+        )?.maxRow,
       };
       const stateWithoutUnsavedState = {
         ...state,
@@ -164,8 +173,7 @@ export default function sqlLabReducer(
       };
       return sqlLabReducer(
         stateWithoutUnsavedState,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        actions.addQueryEditor(qe as any),
+        actions.addQueryEditor(qe as Partial<QueryEditor>),
       );
     },
     [actions.REMOVE_QUERY_EDITOR]() {
@@ -180,8 +188,7 @@ export default function sqlLabReducer(
         (qe: QueryEditor) => qe.tabViewId ?? qe.id,
       );
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const queries: any = {};
+      const queries: SqlLabState['queries'] = {};
       Object.keys(state.queries).forEach(k => {
         const query = state.queries[k];
         if (qeIds.indexOf(query.sqlEditorId) > -1) {
@@ -418,8 +425,9 @@ export default function sqlLabReducer(
       });
     },
     [actions.CLEAR_QUERY_RESULTS]() {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const newResults = { ...(action.query as any).results };
+      const newResults = {
+        ...(action.query as Partial<StoredQuery>).results,
+      };
       newResults.data = [];
       return alterInObject(state, 'queries', action.query!, {
         results: newResults,
@@ -440,8 +448,8 @@ export default function sqlLabReducer(
       ) {
         return state;
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const alts: any = {
+      const resultsKey = action?.results?.query?.resultsKey;
+      const alts = {
         endDttm: now(),
         progress: 100,
         results: action.results,
@@ -453,12 +461,8 @@ export default function sqlLabReducer(
         tempTable: action?.results?.query?.tempTable,
         errorMessage: null,
         cached: false,
+        ...(resultsKey ? { resultsKey } : {}),
       };
-
-      const resultsKey = action?.results?.query?.resultsKey;
-      if (resultsKey) {
-        alts.resultsKey = resultsKey;
-      }
 
       return alterInObject(state, 'queries', action.query!, alts);
     },
@@ -499,7 +503,7 @@ export default function sqlLabReducer(
                 },
               )
             : mergeUnsavedState),
-          tabHistory: [...state.tabHistory, action.queryEditor!.id],
+          tabHistory: [...state.tabHistory, action.queryEditor!.id!],
         };
       }
       return state;
@@ -570,7 +574,7 @@ export default function sqlLabReducer(
       const query = {
         ...state.queries[action.queryId!],
         // point query to migrated query editor
-        sqlEditorId: action.queryEditorId,
+        sqlEditorId: action.queryEditorId!,
       };
       const queries = { ...state.queries, [query.id]: query };
       return { ...state, queries };
@@ -742,10 +746,8 @@ export default function sqlLabReducer(
       };
     },
     [actions.SET_DATABASES]() {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const databases: any = {};
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (action.databases as any[])!.forEach((db: any) => {
+      const databases: SqlLabState['databases'] = {};
+      (action.databases as DatabaseWithExtra[]).forEach(db => {
         databases[db.id] = {
           ...db,
           extra_json: parseDatabaseExtra(db.extra),
@@ -764,9 +766,8 @@ export default function sqlLabReducer(
       // Fetch the updates to the queries present in the store.
       let change = false;
       let { queriesLastUpdate } = state;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       Object.entries(action.alteredQueries!).forEach(
-        ([id, changedQuery]: [string, any]) => {
+        ([id, changedQuery]: [string, AlteredQuery]) => {
           if (
             !state.queries.hasOwnProperty(id) ||
             (state.queries[id].state !== QueryState.Stopped &&
@@ -842,17 +843,21 @@ export default function sqlLabReducer(
             }
             return true;
           })
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .map(([id, query]: [string, any]) => [
-            id,
-            {
-              ...query,
-              state:
-                query.resultsKey && query.results?.status
-                  ? query.results.status
-                  : query.state,
-            },
-          ]),
+          .map(([id, query]): [string, StoredQuery] => {
+            const resultsStatus = (
+              query.results as { status?: QueryState } | undefined
+            )?.status;
+            return [
+              id,
+              {
+                ...query,
+                state:
+                  query.resultsKey && resultsStatus
+                    ? resultsStatus
+                    : query.state,
+              },
+            ];
+          }),
       );
       return { ...state, queries: cleanedQueries };
     },
@@ -881,7 +886,7 @@ export default function sqlLabReducer(
     },
   };
   if (action.type in actionHandlers) {
-    return actionHandlers[action.type]();
+    return actionHandlers[action.type]() as SqlLabState;
   }
   return state;
 }
